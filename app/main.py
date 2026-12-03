@@ -1,4 +1,3 @@
-
 """
 Main FastAPI application for TalentLens AI.
 """
@@ -97,11 +96,11 @@ def process_resume_file(filename: str | None, content: bytes):
         )
 
     unique_name = f"{uuid.uuid4().hex}{extension}"
+
     file_path = UPLOAD_DIR / unique_name
 
     try:
         file_path.write_bytes(content)
-
         extracted_text = extract_resume(str(file_path))
 
         if not extracted_text or not extracted_text.strip():
@@ -123,6 +122,8 @@ def process_resume_file(filename: str | None, content: bytes):
         raise
 
     except Exception:
+        import logging
+        logging.exception("Resume processing failed")
         file_path.unlink(missing_ok=True)
         raise HTTPException(
             status_code=500,
@@ -155,8 +156,7 @@ async def upload_resumes(files: list[UploadFile] = File(...)):
     if not files:
         raise HTTPException(
             status_code=400,
-            detail="Please select at least one resume.",
-        )
+            detail="Please select at least one resume"        )
 
     if len(files) > MAX_BULK_FILES:
         for uploaded_file in files:
