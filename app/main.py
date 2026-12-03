@@ -60,9 +60,8 @@ def health_check():
     return {"status": "healthy"}
 
 
-
 def process_resume_file(filename: str | None, content: bytes):
-    """Validate, temporarily store, extract, and delete a resume."""
+    """Validate, process, and automatically delete a temporary resume."""
 
     extension = Path(filename or "").suffix.lower()
 
@@ -122,6 +121,91 @@ def process_resume_file(filename: str | None, content: bytes):
     finally:
         file_path.unlink(missing_ok=True)
 
+
+@app.post("/upload-resume")
+async def upload_resume(file: UploadFile = File(...)):
+    """Existing single-resume upload workflow."""
+
+    content = await file.read(MAX_FILE_SIZE + 1)
+
+    try:
+        result = process_resume_file(file.filename, content)
+
+        return {
+            "message": "Resume uploaded and processed successfully",
+            **result,
+        }
+
+    finally:
+        await file.close()
+
+
+@app.post("/upload-resumes")
+async def upload_resumes(files: list[UploadFile] = File(...)):
+    """Process multiple resumes independently in one request."""
+
+    if not files:
+        raise HTTPException(
+            status_code=400,
+            detail="Please select at least one resume",
+        )
+
+    if len(files) > MAX_BULK_FILES:
+        for uploaded_file in files:
+            await uploaded_file.close()
+
+        raise HTTPException(
+            status_code=400,
+            detail=f"You can upload a maximum of {MAX_BULK_FILES} resumes at once.",
+        )
+
+    results = []
+
+    for uploaded_file in files:
+        filename = uploaded_file.filename or "unnamed-file"
+
+        try:
+            content = await uploaded_file.read(MAX_FILE_SIZE + 1)
+            result = process_resume_file(filename, content)
+
+            results.append({
+                "status": "success",
+                **result,
+            })
+
+        except HTTPException as error:
+            results.append({
+                "status": "failed",
+                "filename": filename,
+                "status_code": error.status_code,
+                "error": error.detail,
+            })
+
+        except Exception:
+            results.append({
+                "status": "failed",
+                "filename": filename,
+                "status_code": 500,
+                "error": "Unable to process this resume.",
+            })
+
+        finally:
+            await uploaded_file.close()
+
+    successful = sum(
+        result["status"] == "success"
+        for result in results
+    )
+
+    failed = len(results) - successful
+
+    return {
+        "message": "Bulk resume processing completed.",
+        "total": len(results),
+        "successful": successful,
+        "failed": failed,
+        "results": results,
+    }
 
 
 @app.post("/analyze-job-description")
