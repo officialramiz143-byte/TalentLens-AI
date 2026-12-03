@@ -17,14 +17,39 @@ def extract_pdf(file_path: str) -> str:
     extracted_text = "\n".join(text).strip()
 
     if not extracted_text:
-        print("Starting OCR...")
-        images = convert_from_path(file_path)
-        ocr_text = []
+        print("Starting optimized OCR...")
 
-        for image in images:
-            page_text = pytesseract.image_to_string(image, lang="eng")
-            if page_text.strip():
-                ocr_text.append(page_text)
+        ocr_text = []
+        total_pages = len(reader.pages)
+
+        for page_number in range(1, total_pages + 1):
+            print(f"Processing OCR page {page_number}/{total_pages}")
+
+            images = convert_from_path(
+                file_path,
+                first_page=page_number,
+                last_page=page_number,
+                dpi=150,
+                grayscale=True,
+                fmt="png",
+                thread_count=1
+            )
+
+            if not images:
+                continue
+
+            try:
+                page_text = pytesseract.image_to_string(
+                    images[0],
+                    lang="eng",
+                    config="--oem 3 --psm 3"
+                )
+
+                if page_text.strip():
+                    ocr_text.append(page_text)
+
+            finally:
+                images[0].close()
 
         extracted_text = "\n".join(ocr_text).strip()
 
@@ -52,5 +77,3 @@ def extract_resume(file_path: str) -> str:
         return extract_docx(file_path)
     else:
         raise ValueError("Unsupported file format. Use PDF or DOCX.")
-
-
