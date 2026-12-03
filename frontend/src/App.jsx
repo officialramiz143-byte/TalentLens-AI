@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import './App.css'
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'https://talentlens-ai-uahm.onrender.com'
+const API_BASE = import.meta.env.VITE_API_BASE_URL || 'https://talentlens-ai-docker.onrender.com'
 
 const navigation = [
   { id: 'dashboard', icon: '▦', label: 'Dashboard', group: 'WORKSPACE' },
